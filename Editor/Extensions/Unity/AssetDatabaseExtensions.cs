@@ -9,6 +9,7 @@ using DevelopmentEssentials.Extensions.Unity;
 using DevelopmentEssentials.Extensions.Unity.ExtendedLogger;
 using JetBrains.Annotations;
 using UnityEditor;
+using UnityEditorInternal;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -26,7 +27,7 @@ namespace DevelopmentEssentials.Editor.Extensions.Unity {
         public static string OpenAsset([CanBeNull] this string path, int line = 0, int column = 0, bool logError = true) {
             if (path.IsNullOrWhiteSpace()) {
                 if (logError)
-                    "Failed to open empty asset path".LogErr();
+                    "Trying to open empty asset path".LogErr();
 
                 return path;
             }
@@ -39,7 +40,7 @@ namespace DevelopmentEssentials.Editor.Extensions.Unity {
             }
 
             if (path.Contains("Packages")) {
-                Process.Start(EditorPrefs.GetString("kScriptsDefaultApp"), $"--line {line} --column {column - 1} \"{path[2..]}\"");
+                InternalEditorUtility.OpenFileAtLineExternal(Path.GetFullPath(path), line, column);
                 return path;
             }
 
