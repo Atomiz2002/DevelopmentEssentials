@@ -39,7 +39,7 @@ namespace DevelopmentEssentials.Editor.Attributes {
                 (string unit, DateTimeOffset offset) = Attribute.format switch {
                     TimestampAttribute.Format.Seconds      => ("s", DateTimeOffset.FromUnixTimeSeconds(timestamp)),
                     TimestampAttribute.Format.Milliseconds => ("m", DateTimeOffset.FromUnixTimeMilliseconds(timestamp)),
-                    TimestampAttribute.Format.Ticks        => ("t", DateTimeOffset.FromUnixTimeMilliseconds(timestamp * TimeSpan.TicksPerMillisecond)),
+                    TimestampAttribute.Format.Ticks        => ("t", new DateTimeOffset(timestamp, TimeSpan.Zero)),
                     _                                      => (string.Empty, DateTimeOffset.MinValue)
                 };
 

@@ -5,15 +5,23 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Text;
 using JetBrains.Annotations;
-using UnityEditor;
 using Object = UnityEngine.Object;
+#if UNITY_EDITOR
+using UnityEditor;
+#endif
 
 namespace DevelopmentEssentials.Extensions.CS {
 
     public static class EnumerableExtensions {
 
-        public static void Add<T>(this T[] array, T element) {
-            ArrayUtility.Add(ref array, element);
+        /// Arrays can't grow in place: returns a new array with <paramref name="element"/> appended (use the result).
+        [Pure]
+        public static T[] Add<T>(this T[] array, T element) {
+            array ??= System.Array.Empty<T>();
+            T[] result = new T[array.Length + 1];
+            System.Array.Copy(array, result, array.Length);
+            result[^1] = element;
+            return result;
         }
 
         [Pure]
@@ -87,7 +95,11 @@ namespace DevelopmentEssentials.Extensions.CS {
         [Pure]
         public static IEnumerable<T> DistinctUnity<T>(this IEnumerable<T> collection) where T : Object =>
             collection
-                .GroupBy(GlobalObjectId.GetGlobalObjectIdSlow)
+#if UNITY_EDITOR
+                .GroupBy(o => o ? GlobalObjectId.GetGlobalObjectIdSlow(o).ToString() : "null")
+#else
+                .GroupBy(o => o ? o.GetInstanceID().ToString() : "null")
+#endif
                 .Select(group => group.First());
 
         /// Filters out the null <see cref="object"/>s
@@ -118,7 +130,7 @@ namespace DevelopmentEssentials.Extensions.CS {
         public static IEnumerable<T> Enumerate<T>(this int count, Func<int, T> func) => Enumerable.Range(0, count).Select(func);
 
         /// <seealso cref="ClearUnityNulls"/>
-        public static void ClearNulls<T>(this List<T> list) => list.RemoveAll(x => x.Equals(null));
+        public static void ClearNulls<T>(this List<T> list) => list?.RemoveAll(x => x == null || x.Equals(null)); // Equals(null) catches destroyed Unity objects
 
         /// <seealso cref="ClearNulls"/>
         public static List<T> ClearUnityNulls<T>(this List<T> list) where T : Object {
@@ -142,7 +154,7 @@ namespace DevelopmentEssentials.Extensions.CS {
         [Pure]
         [StringFormatMethod("format")]
         public static IEnumerable<string> ToStrings<T>(this IEnumerable<T> source, string nullValue = "\"null\"", [NotNull] string format = "{0}") =>
-            source?.Select(e => string.Format(format, e.EnsureString(nullValue)));
+            source?.Select(e => string.Format(format ?? "{0}", e.EnsureString(nullValue))) ?? Enumerable.Empty<string>();
 
         [Pure]
         public static T ElementAtOrDefault<T>(this IEnumerable<T> source, Index index, T @default = default) {
@@ -151,7 +163,11 @@ namespace DevelopmentEssentials.Extensions.CS {
 
             T[] iEnumerable = source as T[] ?? source.ToArray();
             int i           = index.GetOffset(iEnumerable.Length);
-            T   element     = Enumerable.ElementAtOrDefault(iEnumerable, i);
+
+            if (i < 0 || i >= iEnumerable.Length)
+                return @default;
+
+            T element = iEnumerable[i];
 
             if (element == null || element.Equals(@default))
                 return @default;
@@ -159,11 +175,18 @@ namespace DevelopmentEssentials.Extensions.CS {
             return element;
         }
 
-        public static T SafeMin<T>(this IEnumerable<T> source, T @default = default) => source.Prepend(@default).Min();
+        /// Min of the elements, or <paramref name="default"/> if there are none (the default is NOT compared).
+        public static T SafeMin<T>(this IEnumerable<T> source, T @default = default) {
+            if (source == null)
+                return @default;
+
+            T[] items = source as T[] ?? source.ToArray();
+            return items.Length == 0 ? @default : items.Min();
+        }
 
         public static float SafeMin<T1>(this IEnumerable<T1> source, Func<T1, float> selector, float @default = 0) {
             try {
-                return source.Min(selector);
+                return source == null || selector == null ? @default : source.Select(selector).DefaultIfEmpty(@default).Min();
             }
             catch (Exception) {
                 return @default;
@@ -172,8 +195,8 @@ namespace DevelopmentEssentials.Extensions.CS {
 
         [Pure]
         [StringFormatMethod("format")]
-        public static string Join<T>([NotNull] this IEnumerable<T> collection, string separator = ", ", string defaultValue = "\"null\"", [NotNull] string format = "{0}") =>
-            string.Join(separator, collection.ToStrings(defaultValue, format));
+        public static string Join<T>([CanBeNull] this IEnumerable<T> collection, string separator = ", ", string defaultValue = "\"null\"", [NotNull] string format = "{0}") =>
+            collection == null ? defaultValue : string.Join(separator, collection.ToStrings(defaultValue, format));
 
         [Pure]
         [StringFormatMethod("format")]
@@ -186,6 +209,13 @@ namespace DevelopmentEssentials.Extensions.CS {
 
         [Pure]
         public static string JoinSmart(this IEnumerable collection, string separator = "", string defaultValue = "\"null\"", string prefix = "", string suffix = "") {
+            if (collection == null)
+                return defaultValue;
+
+            separator ??= string.Empty;
+            prefix    ??= string.Empty;
+            suffix    ??= string.Empty;
+
             IList<string> list = collection.ToStringList(defaultValue);
 
             int count = list.Count;
@@ -208,7 +238,7 @@ namespace DevelopmentEssentials.Extensions.CS {
             }
 
             // Single-allocation build
-            StringBuilder sb = new((int) totalLength);
+            StringBuilder sb = new((int) Math.Min(totalLength, int.MaxValue / 2));
 
             for (int i = 0; i < count; i++) {
                 sb.Append(prefix);
@@ -246,7 +276,7 @@ namespace DevelopmentEssentials.Extensions.CS {
 
         [Pure]
         public static T2 ElementAtOrDefaultValue<T1, T2>(this IEnumerable<T1> collection, Index index, Func<T1, T2> getter, T2 @default = default) =>
-            getter(collection.ElementAtOrDefault(index)) ?? @default;
+            getter == null ? @default : getter(collection.ElementAtOrDefault(index)) ?? @default;
 
         public static void ForEach<T>(this object obj, Action<T> action) {
             if (obj is IEnumerable enumerable and not string) {
@@ -266,7 +296,7 @@ namespace DevelopmentEssentials.Extensions.CS {
                     action.InvokeSafe(k);
             }
             else if (obj is ITuple tuple) {
-                ForEach((object) tuple, action.InvokeSafe);
+                tuple.ForEach(action); // the ITuple overload (passing it as object again recursed forever)
             }
             else
                 action.InvokeSafe(obj);
@@ -289,7 +319,10 @@ namespace DevelopmentEssentials.Extensions.CS {
 
         [Pure]
         public static int IndexOf<T>(this IEnumerable<T> collection, T element, int @default = -1) {
-            int index = collection.ToList().IndexOf(element);
+            if (collection == null)
+                return @default;
+
+            int index = (collection as IList<T> ?? collection.ToList()).IndexOf(element);
             return index == -1 ? @default : index;
         }
 
@@ -312,16 +345,16 @@ namespace DevelopmentEssentials.Extensions.CS {
 
         #region Random
 
-        public static int RandomIndex<T>(this IEnumerable<T> source) => new Random().Next(source.Count());
+        public static int RandomIndex<T>(this IEnumerable<T> source) => source == null ? 0 : RandomExtensions.Shared.Next(source.Count());
 
         /// <param name="percentage">The percentage of times to return a random element instead of the default value</param>
         /// <example>if percentage = 90<br/>returns a random element 90% of the time<br/>returns the default value 10% of the time</example>
         public static T Random<T>(this IEnumerable<T> source, T @default = default, int percentage = 100) {
-            if (new Random().Next(100) >= percentage)
+            if (source == null || RandomExtensions.Shared.Next(100) >= percentage)
                 return @default;
 
-            IEnumerable<T> enumerable = source as T[] ?? source.ToArray();
-            return enumerable.ElementAtOrDefault(enumerable.RandomIndex(), @default);
+            T[] items = source as T[] ?? source.ToArray();
+            return items.Length == 0 ? @default : items[RandomExtensions.Shared.Next(items.Length)];
         }
 
         #endregion
@@ -356,12 +389,19 @@ namespace DevelopmentEssentials.Extensions.CS {
         public static IEnumerable<T> Safe<T>(this IEnumerable<T> source) => source ?? Enumerable.Empty<T>();
 
         [Pure]
-        public static T SafeMax<T>(this IEnumerable<T> source, T @default = default) => source.Prepend(@default).Max();
+        /// Max of the elements, or <paramref name="default"/> if there are none (the default is NOT compared).
+        public static T SafeMax<T>(this IEnumerable<T> source, T @default = default) {
+            if (source == null)
+                return @default;
+
+            T[] items = source as T[] ?? source.ToArray();
+            return items.Length == 0 ? @default : items.Max();
+        }
 
         [Pure]
         public static float SafeMax<T1>(this IEnumerable<T1> source, Func<T1, float> selector, float @default = 0f) {
             try {
-                return source.Max(selector);
+                return source == null || selector == null ? @default : source.Select(selector).DefaultIfEmpty(@default).Max();
             }
             catch (Exception) {
                 return @default;
@@ -484,6 +524,9 @@ namespace DevelopmentEssentials.Extensions.CS {
 
         [Pure]
         public static T[] ToArray<T>(this ITuple tuple) {
+            if (tuple == null)
+                return null;
+
             T[] array = new T[tuple.Length];
 
             for (int i = 0; i < tuple.Length; i++)

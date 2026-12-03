@@ -12,9 +12,7 @@ namespace DevelopmentEssentials.Extensions.CS {
                 methodInfo?.Invoke(obj, parameters);
             }
             catch (Exception e) {
-#if ENABLE_LOGS
                 e.LogEx();
-#endif
             }
         }
 
@@ -23,9 +21,7 @@ namespace DevelopmentEssentials.Extensions.CS {
                 methodInfo?.Invoke(obj, invokeAttr, binder, parameters, culture);
             }
             catch (Exception e) {
-#if ENABLE_LOGS
                 e.LogEx();
-#endif
             }
         }
 

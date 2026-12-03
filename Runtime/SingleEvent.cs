@@ -39,10 +39,17 @@ namespace DevelopmentEssentials {
 
         public async void StartTimeout() {
             try {
-                if (started)
+                lock (Lock) {
+                    if (started)
+                        return;
+
+                    started = true;
+                }
+
+                // <= 0 (e.g. a field deserialized by Unity, which skips the constructor) = no timeout
+                if (timeoutSeconds <= 0 || timeoutSeconds == int.MaxValue)
                     return;
 
-                started                   = true;
                 (bool timedOut, T result) = await utcs.Task.TimeoutWithoutException(TimeSpan.FromSeconds(timeoutSeconds), DelayType.Realtime);
                 Trigger(timedOut ? timedOutTriggerValue : result);
             }
@@ -73,18 +80,28 @@ namespace DevelopmentEssentials {
 
         // Allows: instance += Action;
         public static SingleEvent<T> operator +(SingleEvent<T> e, Action<T> callback) {
-            if (e == null) return null;
+            if (e == null || callback == null) return e;
+
+            bool completed;
+            T    result = default;
 
             lock (e.Lock) {
-                if (e.utcs.Task.Status == UniTaskStatus.Succeeded) {
-                    callback?.InvokeSafe(e.utcs.Task.GetAwaiter().GetResult());
+                completed = e.utcs.Task.Status == UniTaskStatus.Succeeded;
+
+                if (completed) {
+                    result = e.utcs.Task.GetAwaiter().GetResult();
                 }
                 else {
                     e.onCompleted -= callback; // Prevent duplicates
                     e.onCompleted += callback;
-                    e.StartTimeout();
                 }
             }
+
+            // user code runs outside the lock (no deadlocks / re-entrancy issues)
+            if (completed)
+                callback.InvokeSafe(result);
+            else
+                e.StartTimeout();
 
             return e;
         }

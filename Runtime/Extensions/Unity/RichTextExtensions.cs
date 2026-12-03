@@ -46,9 +46,9 @@ namespace DevelopmentEssentials.Extensions.Unity {
 
         [Pure]
         public static string Link([NotNull] this string source, string path = null, int line = 0) =>
-            path != null
-                ? source.Tag("a", $" href=\"{path}\" line=\"{line}\"")
-                : source.Link(source, line);
+            source == null
+                ? null
+                : source.Tag("a", $" href=\"{path ?? source}\" line=\"{line}\"");
 
         [Pure]
         public static string Size(this string source, int size) => source.Tag("size", $"={size}");
@@ -90,22 +90,24 @@ namespace DevelopmentEssentials.Extensions.Unity {
             return source;
         }
 #else
-        public static  string Colored(this string source, Color color)                                  => source;
-        public static  string Colored(this string source, System.Drawing.Color color)                   => source;
-        public static  string Recolored(this string source, Color color)                                => source;
-        public static  string Recolored(this string source, System.Drawing.Color color)                 => source;
-        public static  string Link([NotNull] this string source, string path = null, string line = "0") => source;
-        public static  string Link([NotNull] this string source, string path, int line)                 => source;
-        public static  string Size(this string source, int size)                                        => source;
-        public static  string Bold(this string source, bool condition = true)                           => source;
-        private static string Tag(this string source, string tag, string setting = null)                => source;
-        public static  string LinkPaths(this string source)                                             => source;
+        // Builds: no rich text. Signatures mirror the editor ones exactly so calling code compiles everywhere.
+        [Pure] public static string Colored(this string source, Color color, bool condition = true)                => source;
+        [Pure] public static string Colored(this string source, System.Drawing.Color color, bool condition = true) => source;
+        [Pure] public static string Colored(this string source, Color? color)                                      => source;
+        [Pure] public static string Colored(this string source, System.Drawing.Color? color)                       => source;
+        [Pure] public static string Recolored(this string source, Color color)                                     => source;
+        [Pure] public static string Recolored(this string source, System.Drawing.Color color)                      => source;
+        [Pure] public static string Link([NotNull] this string source, string path, string line)                  => source;
+        [Pure] public static string Link([NotNull] this string source, string path = null, int line = 0)          => source;
+        [Pure] public static string Size(this string source, int size)                                             => source;
+        [Pure] public static string Bold(this string source, bool condition = true)                                => source;
+        [Pure] public static string LinkPaths([CanBeNull] this string source)                                      => source;
 #endif
 
         [Pure]
         public static string Decolored(this string source) {
 #if UNITY_EDITOR
-            return Regex.Replace(Regex.Replace(source, "<color=.*?>", string.Empty), "</color>", string.Empty);
+            return source == null ? null : Regex.Replace(Regex.Replace(source, "<color=.*?>", string.Empty), "</color>", string.Empty);
 #else
             return source;
 #endif
@@ -114,9 +116,9 @@ namespace DevelopmentEssentials.Extensions.Unity {
         [Pure]
         public static string Unformatted(this string source) {
 #if UNITY_EDITOR
-            return Regex.Replace(source, "<.*?>", string.Empty);
+            return source == null ? null : Regex.Replace(source, "<.*?>", string.Empty);
 #else
-        return source;
+            return source;
 #endif
         }
     }

@@ -46,8 +46,8 @@ namespace DevelopmentEssentials {
         protected bool TryGetComponent<T>(ref T component, string name = null, bool @override = false) where T : Component      => gameObject.TryGetComponent(ref component, name, @override);
         protected bool TryAddComponent<T>(out T component, string name = null) where T : Component                              => gameObject.TryAddComponent(out component, name);
 #else
-        protected bool TryGetComponentAbove<T>(ref T component, string unused = null, bool @override = false) where T : Component => gameObject.TryGetComponentAbove(ref component, @override);
-        protected bool TryGetComponentBelow<T>(ref T component, string unused = null, bool @override = false) where T : Component => gameObject.TryGetComponentBelow(ref component, @override);
+        protected bool TryGetComponentInParents<T>(ref T component, string unused = null, bool @override = false) where T : Component  => gameObject.GetComponentInParents(ref component, @override);
+        protected bool TryGetComponentInChildren<T>(ref T component, string unused = null, bool @override = false) where T : Component => gameObject.TryGetComponentInChildren(ref component, @override);
         protected bool TryGetComponent<T>(ref T component, string unused = null, bool @override = false) where T : Component      => gameObject.TryGetComponent(ref component, @override);
         protected bool TryAddComponent<T>(out T component, string unused = null) where T : Component                              => gameObject.TryAddComponent(out component);
 #endif

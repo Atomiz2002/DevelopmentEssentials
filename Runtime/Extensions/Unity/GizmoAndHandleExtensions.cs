@@ -3,8 +3,10 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using DevelopmentEssentials.Attributes;
 using DevelopmentEssentials.Extensions.CS;
-using UnityEditor;
 using UnityEngine;
+#if UNITY_EDITOR
+using UnityEditor;
+#endif
 
 namespace DevelopmentEssentials.Extensions.Unity {
 
@@ -19,10 +21,10 @@ namespace DevelopmentEssentials.Extensions.Unity {
             private readonly Dictionary<string, int>    drawnGizmos = new();
 
             public void Draw(Action draw) {
-                // if (Event.current == null)
-                    drawGizmos[new StackTrace(true).ToString()] = draw;
-                // else
-                    // draw.InvokeSafe();
+                if (draw == null)
+                    return;
+
+                drawGizmos[new StackTrace(true).ToString()] = draw;
             }
 
             private void OnDrawGizmos() {
@@ -39,7 +41,12 @@ namespace DevelopmentEssentials.Extensions.Unity {
 
         }
 
-        public static void Draw(this Action drawGizmo) => GizmoDrawer.Instance.Draw(drawGizmo);
+        [Conditional("UNITY_EDITOR")]
+        public static void Draw(this Action drawGizmo) {
+#if UNITY_EDITOR
+            GizmoDrawer.Instance.Draw(drawGizmo);
+#endif
+        }
 
         #region Gizmos
 
@@ -176,7 +183,11 @@ namespace DevelopmentEssentials.Extensions.Unity {
 #endif
         }
 
-        private static void HandlesColor(this Color? color) => Handles.color = color ?? Color.magenta;
+        private static void HandlesColor(this Color? color) {
+#if UNITY_EDITOR
+            Handles.color = color ?? Color.magenta;
+#endif
+        }
 
         // what the hell are these params lol
         public static void DrawCircle(this Vector2 position, float radius, object @this, string nameofRadiusField, bool solid = false) {
@@ -210,4 +221,4 @@ namespace DevelopmentEssentials.Extensions.Unity {
 
     }
 
-}
+}

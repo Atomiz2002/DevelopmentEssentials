@@ -1,7 +1,9 @@
 using System.IO;
 using System.Linq;
-using UnityEditor;
 using UnityEngine;
+#if UNITY_EDITOR
+using UnityEditor;
+#endif
 #if DEVELOPMENT_ESSENTIALS_RUNTIME_COMPONENT_NAMES
 using ComponentNames;
 #endif
@@ -25,6 +27,9 @@ namespace DevelopmentEssentials.Extensions.Unity {
         public static T New<T>(string name = null) where T : SingletonBehaviour<T> => new GameObject(name ?? typeof(T).Name).AddComponent<T>();
 
         public static string PathInHierarchy(this GameObject go) {
+            if (!go)
+                return "null";
+
             return go.transform.parent
                 ? $"{go.transform.parent.gameObject.PathInHierarchy()}.{go.name}"
                 : go.name;
@@ -37,19 +42,16 @@ namespace DevelopmentEssentials.Extensions.Unity {
 #endif
             if (component && !@override) return true;
 
-            Transform parent = go.transform;
-
-            while (!component && parent) {
-                parent = parent.parent;
-
-                if (parent.gameObject.TryGetComponent(ref component))
 #if DEVELOPMENT_ESSENTIALS_RUNTIME_COMPONENT_NAMES
-                    if (name == null || component.GetName() == name)
+            T found = go.GetComponentInParents<T>(name);
+#else
+            T found = go.GetComponentInParents<T>();
 #endif
-                        return true;
-            }
+            if (!found)
+                return false;
 
-            return false;
+            component = found;
+            return true;
         }
 
 #if DEVELOPMENT_ESSENTIALS_RUNTIME_COMPONENT_NAMES
@@ -57,17 +59,18 @@ namespace DevelopmentEssentials.Extensions.Unity {
 #else
         public static T GetComponentInParents<T>(this GameObject go) where T : Component {
 #endif
-            Transform parent    = go.transform;
-            T         component = null;
+            if (!go)
+                return null;
 
-            while (!component && parent) {
-                parent = parent.parent;
-
-                if (parent.gameObject.TryGetComponent(ref component))
+            // parents only (excluding self), nearest first
+            for (Transform parent = go.transform.parent; parent; parent = parent.parent) {
 #if DEVELOPMENT_ESSENTIALS_RUNTIME_COMPONENT_NAMES
-                    if (name == null || component.GetName() == name)
+                T component = parent.GetComponents<T>().FirstOrDefault(c => name == null || c.GetName() == name);
+#else
+                T component = parent.GetComponent<T>();
 #endif
-                        return component;
+                if (component)
+                    return component;
             }
 
             return null;
@@ -137,7 +140,7 @@ namespace DevelopmentEssentials.Extensions.Unity {
         }
 #else
         public static bool TryAddComponent<T>(this GameObject go, out T component) where T : Component {
-            if (go.TryGetComponent(out component))
+            if (go.TryGetComponent(out component)) // UnityEngine.GameObject.TryGetComponent<T>(out T)
                 return false;
 
             component = go.AddComponent<T>();

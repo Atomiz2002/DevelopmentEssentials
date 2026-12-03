@@ -19,7 +19,8 @@ namespace DevelopmentEssentials.Extensions.Unity {
 
         /// <param name="forward">defaults to right</param>
         public static void LookAt2D(this Transform transform, Vector2 direction, Vector2Int forward = default) {
-            forward.EnsureRef(Vector2Int.right);
+            if (forward == Vector2Int.zero)
+                forward = Vector2Int.right;
             float angle        = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg;
             float forwardAngle = Mathf.Atan2(forward.y, forward.x) * Mathf.Rad2Deg;
             transform.rotation = Quaternion.Euler(new(0, 0, angle - forwardAngle));

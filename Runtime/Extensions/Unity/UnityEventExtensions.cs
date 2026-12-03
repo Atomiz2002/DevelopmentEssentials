@@ -2,8 +2,6 @@
 
 using System;
 using UnityEngine.Events;
-#if ENABLE_LOGS
-#endif
 
 namespace DevelopmentEssentials.Extensions.Unity {
 
@@ -14,9 +12,7 @@ namespace DevelopmentEssentials.Extensions.Unity {
                 action?.Invoke();
             }
             catch (Exception e) {
-#if ENABLE_LOGS
                 e.LogEx();
-#endif
             }
         }
 
@@ -25,9 +21,7 @@ namespace DevelopmentEssentials.Extensions.Unity {
                 action?.Invoke(arg);
             }
             catch (Exception e) {
-#if ENABLE_LOGS
                 e.LogEx();
-#endif
             }
         }
 
@@ -36,9 +30,7 @@ namespace DevelopmentEssentials.Extensions.Unity {
                 action?.Invoke(arg1, arg2);
             }
             catch (Exception e) {
-#if ENABLE_LOGS
                 e.LogEx();
-#endif
             }
         }
 
@@ -47,9 +39,7 @@ namespace DevelopmentEssentials.Extensions.Unity {
                 action?.Invoke(arg1, arg2, arg3);
             }
             catch (Exception e) {
-#if ENABLE_LOGS
                 e.LogEx();
-#endif
             }
         }
 
@@ -58,9 +48,7 @@ namespace DevelopmentEssentials.Extensions.Unity {
                 action?.Invoke(arg1, arg2, arg3, arg4);
             }
             catch (Exception e) {
-#if ENABLE_LOGS
                 e.LogEx();
-#endif
             }
         }
 

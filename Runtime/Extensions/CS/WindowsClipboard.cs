@@ -1,4 +1,4 @@
-﻿#if UNITY_EDITOR && !SIMULATE_BUILD
+﻿#if UNITY_EDITOR_WIN && !SIMULATE_BUILD
 using System;
 using System.Runtime.InteropServices;
 using UnityEngine;
@@ -31,6 +31,9 @@ namespace DevelopmentEssentials.Extensions.CS {
         [DllImport("kernel32.dll", SetLastError = true)]
         private static extern bool GlobalUnlock(IntPtr hMem);
 
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern IntPtr GlobalFree(IntPtr hMem);
+
         private const uint CF_DIBV5      = 17;
         private const uint GMEM_MOVEABLE = 0x0002;
 
@@ -38,10 +41,50 @@ namespace DevelopmentEssentials.Extensions.CS {
             if (texture == null)
                 return texture;
 
+            // non-readable / compressed textures can't be encoded: copy them through the GPU first
+            Texture2D readable = texture.isReadable && texture.format is TextureFormat.RGBA32 or TextureFormat.ARGB32 or TextureFormat.RGB24
+                ? texture
+                : MakeReadable(texture);
+
+            try {
+                CopyReadable(readable);
+                return texture;
+            }
+            finally {
+                if (readable != texture)
+                    UnityEngine.Object.DestroyImmediate(readable);
+            }
+        }
+
+        private static Texture2D MakeReadable(Texture2D texture) {
+            RenderTexture rt   = RenderTexture.GetTemporary(texture.width, texture.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            RenderTexture prev = RenderTexture.active;
+
+            try {
+                Graphics.Blit(texture, rt);
+                RenderTexture.active = rt;
+                Texture2D copy = new(texture.width, texture.height, TextureFormat.RGBA32, false);
+                copy.ReadPixels(new Rect(0, 0, texture.width, texture.height), 0, 0);
+                copy.Apply();
+                return copy;
+            }
+            finally {
+                RenderTexture.active = prev;
+                RenderTexture.ReleaseTemporary(rt);
+            }
+        }
+
+        private static bool CopyReadable(Texture2D texture) {
             // 1. Target Apps: Keep raw PNG data with original transparent pixels intact
             byte[] pngBytes   = texture.EncodeToPNG();
+            if (pngBytes == null || pngBytes.Length == 0)
+                return false;
+
             IntPtr hGlobalPng = GlobalAlloc(GMEM_MOVEABLE, (UIntPtr) pngBytes.Length);
-            IntPtr ptrPng     = GlobalLock(hGlobalPng);
+            if (hGlobalPng == IntPtr.Zero)
+                return false;
+
+            IntPtr ptrPng = GlobalLock(hGlobalPng);
             Marshal.Copy(pngBytes, 0, ptrPng, pngBytes.Length);
             GlobalUnlock(hGlobalPng);
             uint cfPng = RegisterClipboardFormat("PNG");
@@ -95,19 +138,36 @@ namespace DevelopmentEssentials.Extensions.CS {
             }
 
             IntPtr hGlobalDib = GlobalAlloc(GMEM_MOVEABLE, (UIntPtr) totalDibSize);
-            IntPtr ptrDib     = GlobalLock(hGlobalDib);
+            if (hGlobalDib == IntPtr.Zero) {
+                GlobalFree(hGlobalPng);
+                return false;
+            }
+
+            IntPtr ptrDib = GlobalLock(hGlobalDib);
             Marshal.Copy(bmpData, 0, ptrDib, totalDibSize);
             GlobalUnlock(hGlobalDib);
 
-            // 3. Commit both variations to Windows
-            if (OpenClipboard(IntPtr.Zero)) {
+            // 3. Commit both variations to Windows (the system owns the memory only if SetClipboardData succeeds)
+            if (!OpenClipboard(IntPtr.Zero)) {
+                GlobalFree(hGlobalPng);
+                GlobalFree(hGlobalDib);
+                return false;
+            }
+
+            try {
                 EmptyClipboard();
-                SetClipboardData(cfPng, hGlobalPng);
-                SetClipboardData(CF_DIBV5, hGlobalDib);
+
+                if (SetClipboardData(cfPng, hGlobalPng) == IntPtr.Zero)
+                    GlobalFree(hGlobalPng);
+
+                if (SetClipboardData(CF_DIBV5, hGlobalDib) == IntPtr.Zero)
+                    GlobalFree(hGlobalDib);
+            }
+            finally {
                 CloseClipboard();
             }
 
-            return texture;
+            return true;
         }
 
     }

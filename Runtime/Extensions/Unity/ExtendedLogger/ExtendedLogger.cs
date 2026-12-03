@@ -3,7 +3,6 @@
 // #define CUSTOM_LOGGER_PRINT_CALLER
 // #define UNFORMATTED_LOGS
 
-#if UNITY_EDITOR && !SIMULATE_BUILD || ENABLE_LOGS
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -21,7 +20,6 @@ using Debug = UnityEngine.Debug;
 using Object = UnityEngine.Object;
 
 [SuppressMessage("ReSharper", "MemberCanBePrivate.Global")]
-#endif
 
 public static class ExtendedLogger {
 
@@ -136,7 +134,7 @@ public static class ExtendedLogger {
         condition ??= _ => t is not bool b || b;
         StackFrame[] frames = GetStackFrames();
 
-        if (condition(t) && (ifCalledThrough.IsNullOrEmpty() || frames.Any(f => (f.GetMethod().Name + f.GetMethod().DeclaringType?.Name).Contains(ifCalledThrough))))
+        if (condition(t) && (ifCalledThrough.IsNullOrEmpty() || frames.Any(f => (f.GetMethod()?.Name + f.GetMethod()?.DeclaringType?.Name).Contains(ifCalledThrough))))
             t.LogInternal(logType, true, formattable, context);
 
         return t;
@@ -212,7 +210,7 @@ public static class ExtendedLogger {
     private static T LogInternal<T>(this T t, LogType logType, bool instant, object formattable, object context = null, [CanBeNull] string separator = null) {
         StackFrame[] stackFrames = GetStackFrames();
 
-        if (!t.EnabledLogs(stackFrames[0], out Color logColor))
+        if (!t.EnabledLogs(stackFrames.FirstOrDefault(), out Color logColor))
             return t;
 
         string message = formattable.SafeString(string.Empty);
@@ -268,7 +266,7 @@ public static class ExtendedLogger {
             return t;
         }
 
-        GetCaller(stackFrames[0], out string caller);
+        GetCaller(stackFrames.FirstOrDefault(), out string caller);
         QueueLog(caller, message);
         TryLog(logType, caller, separator, logColor, formattable, context ?? t, stackFrames);
 
@@ -276,12 +274,14 @@ public static class ExtendedLogger {
     }
 
     private static StackFrame[] GetStackFrames() =>
-        new StackTrace(3, true).GetFrames()?.SkipWhile(f => f.GetFileName()?.EndsWith($"{nameof(ExtendedLogger)}.cs") ?? false).ToArray();
+        new StackTrace(3, true).GetFrames()?.SkipWhile(f => f.GetFileName()?.EndsWith($"{nameof(ExtendedLogger)}.cs") ?? false).ToArray()
+        ?? System.Array.Empty<StackFrame>();
 
     [Pure]
-    private static bool EnabledLogs<T>(this T t, StackFrame stackFrame, out Color color) {
+    private static bool EnabledLogs<T>(this T t, [CanBeNull] StackFrame stackFrame, out Color color) {
 #if EXTENDED_LOGGER_REQUIRES_ATTRIBUTE
-        MethodBase method = stackFrame.GetMethod();
+        MethodBase method = stackFrame?.GetMethod();
+        if (method == null) { color = EnableCustomLogsAttribute.DefaultColor; return false; }
         Type       classType = method.DeclaringType!;
 
         bool methodHasAttribute = Attribute.IsDefined(method,    typeof(EnableCustomLogsAttribute));
@@ -304,8 +304,8 @@ public static class ExtendedLogger {
 #endif
     }
 
-    private static void GetCaller(StackFrame stackFrame, out string caller) =>
-        caller = $"{stackFrame.GetFileName()}:{stackFrame.GetMethod().Name}";
+    private static void GetCaller([CanBeNull] StackFrame stackFrame, out string caller) =>
+        caller = $"{stackFrame?.GetFileName()}:{stackFrame?.GetMethod()?.Name}";
 
     private static void QueueLog(string caller, object log) {
         logQueue.TryAdd(caller, new());
@@ -316,7 +316,10 @@ public static class ExtendedLogger {
         if (separator == null) // not called from LogNow
             return;
 
-        ConsoleLog(logType, string.Join(separator.Colored(Color.Red), logQueue[path]), color, formattable, context, stackFrames);
+        if (!logQueue.TryGetValue(path, out List<object> queued))
+            return;
+
+        ConsoleLog(logType, string.Join(separator.Colored(Color.Red), queued), color, formattable, context, stackFrames);
         logQueue.Remove(path);
     }
 
@@ -405,14 +408,74 @@ public static class ExtendedLogger {
     #endregion
 
 #else
-    public static void LogEx<T>(this T t, object formattable = null, Object context = null)        => Debug.LogException(new(Formatted(t, formattable)), context);
-    public static void LogException<T>(this T t, object formattable = null, Object context = null) => Debug.LogException(new(Formatted(t, formattable)), context);
+    // Builds without ENABLE_LOGS: same API, so calling code compiles in every configuration.
+    // Plain logs are no-ops (stripped cost), errors/exceptions/priority logs still reach the player log.
+
+    public static T Log<T>(this T t, object formattable = null, Object context = null, LogType logType = LogType.Log) {
+        if (logType is LogType.Error or LogType.Exception or LogType.Assert)
+            Debug.LogError(Formatted(t, formattable), context);
+
+        return t;
+    }
+
+    public static T LogError<T>(this T t, object formattable = null, Object context = null) {
+        Debug.LogError(Formatted(t, formattable), context);
+        return t;
+    }
+
+    public static T LogErr<T>(this T t, object formattable = null, Object context = null) => t.LogError(formattable, context);
+
+    public static T LogException<T>(this T t, object formattable = null, Object context = null) {
+        if (t is Exception e && formattable == null)
+            Debug.LogException(e, context);
+        else
+            Debug.LogException(new(Formatted(t, formattable)), context);
+
+        return t;
+    }
+
+    public static T LogEx<T>(this T t, object formattable = null, Object context = null) => t.LogException(formattable, context);
+
+    public static T LOG<T>(this T t, object formattable = null, Object context = null) {
+        FilteredConsoleLogger.ToggleLogs(true, out bool wasEnabled);
+        Debug.Log(Formatted(t, formattable), context);
+        FilteredConsoleLogger.ToggleLogs(wasEnabled);
+        return t;
+    }
+
+    public static T1 LogAs<T1, T2>(this T1 t, Func<T1, T2> func, object formattable = null, Object context = null, LogType logType = LogType.Log) => t;
+
+    public static bool LogIf(this bool t, object formattable = null, Object context = null, string ifCalledThrough = "", LogType logType = LogType.Log) => t;
+
+    public static T LogIf<T>(this T t, object formattable, bool condition, Object context = null, string ifCalledThrough = "", LogType logType = LogType.Log) => t;
+
+    public static T LogIf<T>(this T t, bool condition, Object context = null, object formattable = null, string ifCalledThrough = "", LogType logType = LogType.Log) => t;
+
+    public static T LogIf<T>(this T t, Func<T, bool> condition, object formattable = null, Object context = null, string ifCalledThrough = "", LogType logType = LogType.Log) => t;
+
+    public static T LogIf<T>(this T t, object formattable, Func<T, bool> condition, Object context = null, string ifCalledThrough = "", LogType logType = LogType.Log) => t;
+
+    public static T1 LogIfAs<T1, T2>(this T1 t, Func<T1, bool> condition, Func<T1, T2> func, Object context = null, LogType logType = LogType.Log) => t;
+
+    public static T1 LogIfAs<T1, T2>(this T1 t, object formattable, Func<T1, bool> condition, Func<T1, T2> func, Object context = null, LogType logType = LogType.Log) => t;
+
+    public static IEnumerable<T> LogAll<T>(this IEnumerable<T> t, object formattable = null, Object context = null, LogType logType = LogType.Log) => t;
+
+    public static IEnumerable<T1> LogAll<T1, T2>(this IEnumerable<T1> t, Func<T1, T2> func = null, object formattable = null, Object context = null, LogType logType = LogType.Log) => t;
+
+    public static T LogLater<T>(this T t, object formattable = null, Object context = null, Func<T, bool> condition = null, LogType logType = LogType.Log) => t;
+
+    public static T LogNow<T>(this T t, string separator = "    |    ", Object context = null, LogType logType = LogType.Log) => t;
+
+    public static void AppendFilteredStackTrace(ref string message, StackFrame[] stackFrames) {}
 
     private static string Formatted<T>(T t, object formattable) {
-        string message = formattable.SafeString().Trim();
+        string message = formattable.SafeString(string.Empty).Trim();
 
         if (!message.IsNullOrEmpty())
             message += ": ";
+
+        message = message.Replace("{", "{{").Replace("}", "}}").Replace("{{0}}", "{0}");
 
         if (!message.Contains("{0}"))
             message += "{0}";

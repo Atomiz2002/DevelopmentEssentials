@@ -3,18 +3,20 @@ using System.Linq;
 using System.Reflection;
 using DevelopmentEssentials.Extensions.CS;
 using DevelopmentEssentials.Extensions.Unity;
-using UnityEditor;
 using UnityEngine;
 using Color = System.Drawing.Color;
 using Debug = UnityEngine.Debug;
 using Object = UnityEngine.Object;
+#if UNITY_EDITOR
+using UnityEditor;
+#endif
 #if ONLY_EXCEPTIONS
 using System.Diagnostics;
 #endif
 
-#if UNITY_EDITOR
 namespace DevelopmentEssentials.FilteredConsole {
 
+#if UNITY_EDITOR
     [InitializeOnLoad]
 #endif
     public static class FilteredConsoleLogger {
@@ -28,9 +30,15 @@ namespace DevelopmentEssentials.FilteredConsole {
         [HideInCallstack]
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void Initialize() {
+            ILogHandler current = Debug.unityLogger.logHandler;
+
+            // Initialize runs again on play mode enter (also without a domain reload): never wrap our own handler,
+            // otherwise every log is filtered/formatted twice.
+            originalLogHandler  = current is FilteredLogger filtered ? filtered.Original : current;
+            filteredLogHandler  = new FilteredLogger(originalLogHandler);
             usingOriginalLogger = true;
-            originalLogHandler  = Debug.unityLogger.logHandler;
-            filteredLogHandler  = new FilteredLogger(Debug.unityLogger.logHandler);
+            Debug.unityLogger.logHandler = originalLogHandler;
+
 #if ENABLE_LOGS
             ToggleLogs(true, "ENABLE_LOGS");
 #elif UNITY_EDITOR
@@ -40,7 +48,7 @@ namespace DevelopmentEssentials.FilteredConsole {
             ToggleLogs(true);
 #endif
 #else
-            ToggleLogs(false, "SIMULATE_BUILD");
+            ToggleLogs(false, "!ENABLE_LOGS");
 #endif
             ToggleLogger(false);
         }
@@ -84,6 +92,8 @@ namespace DevelopmentEssentials.FilteredConsole {
             if (useOriginal == wasOriginal && !notify)
                 return;
 
+            usingOriginalLogger = useOriginal;
+
             if (useOriginal) {
                 Debug.unityLogger.logHandler = originalLogHandler;
                 if (notify)
@@ -94,7 +104,7 @@ namespace DevelopmentEssentials.FilteredConsole {
 
                 if (notify)
 #if ONLY_EXCEPTIONS
-                Debug.Log($"Using filtered logger [ONLY_EXCEPTIONS] ({reason})".Colored(Color.Red));
+                    Debug.Log($"Using filtered logger [ONLY_EXCEPTIONS] ({reason})".Colored(Color.Red));
 #else
                     Debug.Log($"Using filtered logger ({reason})".Colored(Color.DarkOrange));
 #endif
@@ -103,10 +113,13 @@ namespace DevelopmentEssentials.FilteredConsole {
 
         private class FilteredLogger : ILogHandler {
 
-#if UNITY_EDITOR && !SIMULATE_BUILD
-            private EditorWindow consoleWindow;
-#endif
+            private const string FormattedMarker = "__FilteredConsoleLogger_Formatted";
+
+            private static readonly FieldInfo MessageField = typeof(Exception).GetField("_message", BindingFlags.NonPublic | BindingFlags.Instance);
+
             private readonly ILogHandler originalLogHandler;
+
+            public ILogHandler Original => originalLogHandler;
 
             private static readonly string[] blacklist = {
                 "GPGSUpgrader",
@@ -152,16 +165,14 @@ namespace DevelopmentEssentials.FilteredConsole {
 
             [HideInCallstack]
             public void LogFormat(LogType logType, Object context, string format, params object[] args) {
-                string message = string.Format(format, args);//.LinkPaths();
+                string message;
 
-#if !UNITY_EDITOR && !DEVELOPMENT_BUILD
-            // Sentry.SentrySdk.AddBreadcrumb(message.Unformatted(), level: logType switch {
-            //     LogType.Error   => Sentry.BreadcrumbLevel.Error,
-            //     LogType.Assert  => Sentry.BreadcrumbLevel.Debug,
-            //     LogType.Warning => Sentry.BreadcrumbLevel.Warning,
-            //     _               => Sentry.BreadcrumbLevel.Info
-            // });
-#endif
+                try {
+                    message = args is { Length: > 0 } ? string.Format(format, args) : format ?? string.Empty;
+                }
+                catch (FormatException) {
+                    message = format ?? string.Empty; // a raw log containing braces must never break logging
+                }
 
 #if ONLY_EXCEPTIONS
                 string stackTrace = new StackTrace().SafeString();
@@ -182,32 +193,30 @@ namespace DevelopmentEssentials.FilteredConsole {
 
             [HideInCallstack]
             public void LogException(Exception exception, Object context) {
-#if !UNITY_EDITOR && !DEVELOPMENT_BUILD // TODO test added sentry tags
-                // exception.Data["username"] = StateSystem.I.stateRemote.profile.username;
-                // exception.Data["email"] = StateSystem.I.stateLocal.email;
-                // Sentry.SentrySdk.CaptureException(exception);
-#endif
-
-#if !ENABLE_LOGS && !(UNITY_EDITOR && !SIMULATE_BUILD)
-                return;
-#endif
-
-                if (blacklistException.Any(str => exception.Message.Contains(str)))
+                if (exception == null)
                     return;
 
-                FieldInfo field = typeof(Exception).GetField("_message", BindingFlags.NonPublic | BindingFlags.Instance);
-                field!.SetValue(exception, exception.Message.Unformatted().LinkPaths().Bold().Colored(Color.Red));
-                originalLogHandler.LogException(exception, context);
-
-#if UNITY_EDITOR && !SIMULATE_BUILD
-                // Exception ex = exception;
-
-                // while (ex.InnerException != null) {
-                //     string message = $"  ↳{ex.Message.Unformatted()}";
-                //     originalLogHandler.LogException(new E(message), context);
-                //     ex = ex.InnerException;
-                // }
+#if !ENABLE_LOGS && !(UNITY_EDITOR && !SIMULATE_BUILD)
+                if (exception != null) return;
 #endif
+
+                string message = exception.Message ?? string.Empty;
+
+                if (blacklistException.Any(message.Contains))
+                    return;
+
+                // format once: the same exception object can be logged several times (rethrows, LogException calls)
+                if (MessageField != null && !exception.Data.Contains(FormattedMarker)) {
+                    try {
+                        MessageField.SetValue(exception, message.Unformatted().LinkPaths().Bold().Colored(Color.Red));
+                        exception.Data[FormattedMarker] = true;
+                    }
+                    catch (Exception) {
+                        // some exception types (IL2CPP, read-only Data) can't be modified: log as is
+                    }
+                }
+
+                originalLogHandler.LogException(exception, context);
             }
 
         }

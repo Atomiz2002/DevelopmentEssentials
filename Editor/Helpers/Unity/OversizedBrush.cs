@@ -13,9 +13,12 @@ namespace DevelopmentEssentials.Editor.Helpers.Unity {
         private void OnValidate() => dimensions = Vector2Int.Max(Vector2Int.one, dimensions);
 
         public override void Paint(GridLayout grid, GameObject brushTarget, Vector3Int position) {
+            Vector2Int d = Vector2Int.Max(Vector2Int.one, dimensions);
+
+            // floor-snap (plain % rounds negative cells towards zero -> wrong cell left/below the origin)
             Vector3Int snappedPos = new(
-                position.x - position.x % dimensions.x,
-                position.y - position.y % dimensions.y,
+                Mathf.FloorToInt((float) position.x / d.x) * d.x,
+                Mathf.FloorToInt((float) position.y / d.y) * d.y,
                 position.z
             );
 
@@ -25,4 +28,4 @@ namespace DevelopmentEssentials.Editor.Helpers.Unity {
     }
 
 }
-#endif
+#endif

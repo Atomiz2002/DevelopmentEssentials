@@ -1,12 +1,16 @@
-using UnityEditor;
 using UnityEngine;
+#if UNITY_EDITOR
+using UnityEditor;
+#endif
 
 namespace DevelopmentEssentials.Extensions.Unity {
 
     public static class ComponentExtensions {
 
         public static bool FindUIElement<T>(out T component) where T : MonoBehaviour {
-            return component = Object.FindFirstObjectByType<Canvas>().GetComponentInChildren<T>(true);
+            Canvas canvas = Object.FindFirstObjectByType<Canvas>();
+            component = canvas ? canvas.GetComponentInChildren<T>(true) : null;
+            return component;
         }
 
 #if DEVELOPMENT_ESSENTIALS_RUNTIME_COMPONENT_NAMES
@@ -84,7 +88,8 @@ namespace DevelopmentEssentials.Extensions.Unity {
                 return;
 
 #if UNITY_EDITOR
-            SceneView.lastActiveSceneView.AlignViewToObject(component.transform);
+            if (SceneView.lastActiveSceneView)
+                SceneView.lastActiveSceneView.AlignViewToObject(component.transform);
 #endif
         }
 

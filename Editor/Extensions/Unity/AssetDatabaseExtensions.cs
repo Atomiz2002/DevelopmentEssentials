@@ -19,7 +19,7 @@ namespace DevelopmentEssentials.Editor.Extensions.Unity {
 
 #if UNITY_EDITOR
 
-        public static string UnitifyPath(ref string path)  => path = path.Replace("\\", "/");
+        public static string UnitifyPath(ref string path)  => path = path?.Replace("\\", "/");
         public static string UnitifyPath(this string path) => UnitifyPath(ref path);
 
         #region Assets
@@ -34,13 +34,17 @@ namespace DevelopmentEssentials.Editor.Extensions.Unity {
 
             UnitifyPath(ref path);
 
-            if (path.Contains("Assets")) {
-                AssetDatabase.OpenAsset(path.StartAt("Assets").LoadAsset(), line, column);
-                return path;
-            }
+            string assetPath = path.Contains("Assets/") ? path.StartAt("Assets/") : path.Contains("Packages/") ? path.StartAt("Packages/") : null;
+            Object asset     = assetPath == null ? null : assetPath.LoadAsset();
 
-            if (path.Contains("Packages")) {
-                InternalEditorUtility.OpenFileAtLineExternal(Path.GetFullPath(path), line, column);
+            if (asset && AssetDatabase.OpenAsset(asset, line, column))
+                return path;
+
+            // not an imported asset (or no importer opens it): open the file itself
+            string fullPath = assetPath != null ? Path.GetFullPath(assetPath) : path;
+
+            if (File.Exists(fullPath)) {
+                InternalEditorUtility.OpenFileAtLineExternal(fullPath, line, column);
                 return path;
             }
 
@@ -51,7 +55,10 @@ namespace DevelopmentEssentials.Editor.Extensions.Unity {
         }
 
         public static GUID OpenAsset(this GUID guid, int line = 0, int column = 0) {
-            AssetDatabase.OpenAsset(guid.LoadAssetByGUID(), line, column);
+            Object asset = guid.LoadAssetByGUID();
+            if (asset)
+                AssetDatabase.OpenAsset(asset, line, column);
+
             return guid;
         }
 
@@ -61,8 +68,6 @@ namespace DevelopmentEssentials.Editor.Extensions.Unity {
                 line   = frame.GetFileLineNumber();
                 column = frame.GetFileColumnNumber();
             }
-
-            UnitifyPath(ref path);
 
             path.OpenAsset(line, column, logError);
 
@@ -82,7 +87,7 @@ namespace DevelopmentEssentials.Editor.Extensions.Unity {
 
         [Pure]
         [CanBeNull]
-        public static T LoadAssetByGUID<T>(this string guid) where T : Object => AssetDatabase.LoadAssetByGUID<T>(new(guid));
+        public static T LoadAssetByGUID<T>(this string guid) where T : Object => GUID.TryParse(guid, out GUID g) ? AssetDatabase.LoadAssetByGUID<T>(g) : null;
 
         [Pure]
         [CanBeNull]
@@ -90,7 +95,7 @@ namespace DevelopmentEssentials.Editor.Extensions.Unity {
 
         [Pure]
         [CanBeNull]
-        public static Object LoadAssetByGUID(this string guid) => AssetDatabase.LoadAssetByGUID<Object>(new(guid));
+        public static Object LoadAssetByGUID(this string guid) => guid.LoadAssetByGUID<Object>();
 
         [Pure]
         [CanBeNull]
@@ -105,7 +110,7 @@ namespace DevelopmentEssentials.Editor.Extensions.Unity {
 
         [Pure]
         [CanBeNull]
-        public static T LoadAsset<T>(this Object mainAsset) where T : Object => AssetDatabase.LoadAssetAtPath<T>(mainAsset.GetAssetPath());
+        public static T LoadAsset<T>(this Object mainAsset) where T : Object => !mainAsset ? null : AssetDatabase.LoadAssetAtPath<T>(mainAsset.GetAssetPath());
 
         [Pure]
         [CanBeNull]
@@ -121,11 +126,11 @@ namespace DevelopmentEssentials.Editor.Extensions.Unity {
 
         [Pure]
         [CanBeNull]
-        public static T LoadAssetImporter<T>(this Object asset) where T : AssetImporter => (T)AssetImporter.GetAtPath(asset.GetAssetPath());
+        public static T LoadAssetImporter<T>(this Object asset) where T : AssetImporter => !asset ? null : AssetImporter.GetAtPath(asset.GetAssetPath()) as T;
 
         [Pure]
         [CanBeNull]
-        public static T LoadAssetImporter<T>(this string path) where T : AssetImporter => (T)AssetImporter.GetAtPath(path.UnitifyPath());
+        public static T LoadAssetImporter<T>(this string path) where T : AssetImporter => path.IsNullOrWhiteSpace() ? null : AssetImporter.GetAtPath(path.UnitifyPath()) as T;
 
         [Pure]
         public static bool TryLoadAsset<T>(this string path, out T asset) where T : Object => asset = path.LoadAsset<T>();
@@ -161,14 +166,15 @@ namespace DevelopmentEssentials.Editor.Extensions.Unity {
 
         [Pure]
         public static IEnumerable<Object> FindAssets(this Type type, params string[] folders) =>
-            $"t:{type.Name}".FindAssetsGUIDs(folders).Select(guid => guid.LoadAsset());
+            $"t:{type.Name}".FindAssetsGUIDs(folders).Select(guid => guid.LoadAssetByGUID());
 
         [Pure]
         public static IEnumerable<T> FindAssets<T>(this string filter, params string[] folders) where T : Object =>
             filter.FindAssetsGUIDs(folders).Select(guid => guid.LoadAssetByGUID<T>());
 
         [Pure]
-        public static string[] FindAssetsGUIDs(this string filter, params string[] folders) => AssetDatabase.FindAssets(filter, folders);
+        public static string[] FindAssetsGUIDs(this string filter, params string[] folders) =>
+            folders is { Length: > 0 } ? AssetDatabase.FindAssets(filter, folders) : AssetDatabase.FindAssets(filter);
 
         [Pure]
         public static T FindPrefab<T>() where T : Object => FindPrefabs<T>().FirstOrDefault();
@@ -182,31 +188,6 @@ namespace DevelopmentEssentials.Editor.Extensions.Unity {
 
         #endregion
 
-        public static void DestroySmart(this Object obj, bool allowDestroyingAssets = false, bool delayCall = false, bool destroyGO = true) {
-            if (!obj)
-                return;
-
-            Object destroy = obj;
-
-            if (destroyGO && obj.Is(out Component component))
-                destroy = component.gameObject;
-
-            if (delayCall)
-                EditorApplication.delayCall += Destroy;
-            else
-                Destroy();
-
-            return;
-
-            void Destroy() {
-                if (Application.isPlaying)
-                    Object.Destroy(destroy);
-                else
-                    Object.DestroyImmediate(destroy, allowDestroyingAssets);
-            }
-        }
-#else
-        public static void DestroySmart(this Object self, bool _ = false, bool __ = false, bool ___ = true) => Object.Destroy(self);
 #endif
 
         [Pure]

@@ -39,26 +39,38 @@ namespace DevelopmentEssentials.Editor.Helpers.Unity {
 
         public static void BulkEditGUIDs(List<string> guids, Action guidsAction, string undoName = null) {
             StartStopAssetEditing(undoName, guidsAction);
-
-            if (guids[0].LoadAssetByGUID().IsNot<DefaultAsset>())
-                AssetDatabase.ImportAsset(guids[0].GUIDToPath(), ImportAssetOptions.ForceUpdate);
+            ReimportFirst(guids);
         }
 
         public static void BulkEditGUIDs(List<string> guids, Action<string> guidsAction, string undoName = null) {
             StartStopAssetEditing(undoName, () => {
-                foreach (string guid in guids)
-                    guidsAction.InvokeSafe(guid);
+                if (guids != null)
+                    foreach (string guid in guids)
+                        guidsAction.InvokeSafe(guid);
             });
 
-            if (guids[0].LoadAssetByGUID().IsNot<DefaultAsset>())
+            ReimportFirst(guids);
+        }
+
+        private static void ReimportFirst(List<string> guids) {
+            if (guids is not { Count: > 0 })
+                return;
+
+            Object first = guids[0].LoadAssetByGUID();
+            if (first && first.IsNot<DefaultAsset>())
                 AssetDatabase.ImportAsset(guids[0].GUIDToPath(), ImportAssetOptions.ForceUpdate);
         }
 
         private static void StartStopAssetEditing(string undoName, Action action) {
             UndoHelper.Record(undoName, () => {
                 AssetDatabase.StartAssetEditing();
-                action.InvokeSafe();
-                AssetDatabase.StopAssetEditing();
+
+                try {
+                    action.InvokeSafe();
+                }
+                finally {
+                    AssetDatabase.StopAssetEditing(); // an unbalanced Start freezes the AssetDatabase
+                }
             });
 
             AssetDatabase.Refresh(ImportAssetOptions.ForceUpdate);
@@ -66,4 +78,4 @@ namespace DevelopmentEssentials.Editor.Helpers.Unity {
 
     }
 
-}
+}

@@ -1,7 +1,6 @@
 ﻿using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
-using Random = System.Random;
 
 namespace DevelopmentEssentials.Extensions.CS {
 
@@ -12,21 +11,26 @@ namespace DevelopmentEssentials.Extensions.CS {
 
         public static int Max(this int value, int competitor) => Mathf.Max(value, competitor);
 
-        public static int Random(this ref int value, int min, int max) => new Random().Next(min, max);
+        /// Assigns and returns a random value in [min, max)
+        public static int Random(this ref int value, int min, int max) => value = min.Random(max);
 
         public static int RandomUnique(this int value, int max) => value.RandomUnique(0, max);
 
+        /// A random value in [min, max) different from <paramref name="value"/> (or <paramref name="value"/> if no other exists)
         public static int RandomUnique(this int value, int min, int max) {
-            int randomUnique;
+            if (max - min <= 0)
+                return value;
 
-            do randomUnique = new Random().Next(min, max);
-            while (randomUnique == value);
+            if (max - min == 1)
+                return min == value ? value : min;
 
-            return randomUnique;
+            if (value < min || value >= max)
+                return min.Random(max);
+
+            // pick from the range without the current value: no retry loop
+            int r = min.Random(max - 1);
+            return r >= value ? r + 1 : r;
         }
-
-        public static float Next(this Random _, float max)            => (float) new Random().NextDouble() * max;
-        public static float Next(this Random _, float min, float max) => (float) new Random().NextDouble() * (max - min) + min;
 
         public static bool IsWithin(this int value, int min, int max)             => value <= max && value >= min;
         public static bool IsWithin<T>(this int value, IEnumerable<T> enumerable) => 0 <= value && value < enumerable.Count();

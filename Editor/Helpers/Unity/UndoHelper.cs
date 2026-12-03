@@ -19,10 +19,14 @@ namespace DevelopmentEssentials.Editor.Helpers.Unity {
 
         public static void Record(string name, Action action) {
             BeginRecord(out int group, name);
-            action.InvokeSafe();
-            EndRecord(group);
+            try {
+                action.InvokeSafe();
+            }
+            finally {
+                EndRecord(group);
+            }
         }
 
     }
 
-}
+}

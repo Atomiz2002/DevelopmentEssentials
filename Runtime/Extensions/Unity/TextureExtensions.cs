@@ -23,8 +23,8 @@ namespace DevelopmentEssentials.Extensions.Unity {
 
             camera.SetActive(true);
 
-            if (width == 0) width   = Screen.width;
-            if (height == 0) height = (int) ((float) Screen.height / Screen.width * width);
+            if (width <= 0) width   = Mathf.Max(1, Screen.width);
+            if (height <= 0) height = Mathf.Max(1, (int) ((float) Screen.height / Mathf.Max(1, Screen.width) * width));
 
             RenderTexture renderTexture = RenderTexture.GetTemporary(width, height, 24, RenderTextureFormat.ARGB32);
             Texture2D     snapshot      = new(width, height, TextureFormat.ARGB32, false);
@@ -32,25 +32,31 @@ namespace DevelopmentEssentials.Extensions.Unity {
             if (pointFilter)
                 snapshot.filterMode = FilterMode.Point;
 
-            camera.targetTexture          = renderTexture;
-            camera.forceIntoRenderTexture = true;
+            RenderTexture previousActive = RenderTexture.active;
+            RenderTexture previousTarget = camera.targetTexture;
+            bool          previousForce  = camera.forceIntoRenderTexture;
 
-            camera.Render();
+            try {
+                camera.targetTexture          = renderTexture;
+                camera.forceIntoRenderTexture = true;
 
-            RenderTexture.active = renderTexture;
+                camera.Render();
 
-            snapshot.ReadPixels(new(0, 0, width, height), 0, 0); // Reads from RenderTexture.active
-            snapshot.Apply();
+                RenderTexture.active = renderTexture;
 
-            if (trim)
-                snapshot.Trim();
+                snapshot.ReadPixels(new(0, 0, width, height), 0, 0); // Reads from RenderTexture.active
+                snapshot.Apply();
 
-            RenderTexture.active          = null;
-            camera.targetTexture          = null;
-            camera.forceIntoRenderTexture = false;
-            RenderTexture.ReleaseTemporary(renderTexture);
-
-            camera.SetActive(cameraInitiallyEnabled);
+                if (trim)
+                    snapshot.Trim();
+            }
+            finally {
+                RenderTexture.active          = previousActive;
+                camera.targetTexture          = previousTarget;
+                camera.forceIntoRenderTexture = previousForce;
+                RenderTexture.ReleaseTemporary(renderTexture);
+                camera.SetActive(cameraInitiallyEnabled);
+            }
 
 #if DEVELOPMENT_TOOLS_EDITOR_UNITY_URP
             UniversalRenderPipeline.asset.renderScale = renderScale;
@@ -111,9 +117,11 @@ namespace DevelopmentEssentials.Extensions.Unity {
             Texture2D trimmedTexture = new(w, h, TextureFormat.ARGB32, false) {
                 filterMode          = texture.filterMode,
                 wrapMode            = texture.wrapMode,
-                anisoLevel          = texture.anisoLevel,
-                alphaIsTransparency = texture.alphaIsTransparency
+                anisoLevel          = texture.anisoLevel
             };
+#if UNITY_EDITOR
+            trimmedTexture.alphaIsTransparency = texture.alphaIsTransparency; // editor-only API
+#endif
 
             Color[] finalPixels = new Color[w * h];
 
@@ -143,7 +151,7 @@ namespace DevelopmentEssentials.Extensions.Unity {
                 return;
 
             if (texture.Is(out Texture2D t))
-                t.Trim(uniform);
+                t.Trim(uniform, trimColors);
             else
                 texture.Read().Trim(uniform, trimColors);
         }
@@ -154,6 +162,9 @@ namespace DevelopmentEssentials.Extensions.Unity {
                 return;
 
             Texture2D newTexture = texture.Trimmed(uniform, trimColors);
+            if (!newTexture || newTexture.width == 0 || newTexture.height == 0)
+                return;
+
             texture.Reinitialize(newTexture.width, newTexture.height);
             texture.SetPixels(newTexture.GetPixels());
             texture.Apply();

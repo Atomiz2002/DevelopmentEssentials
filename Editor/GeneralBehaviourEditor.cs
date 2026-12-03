@@ -13,6 +13,9 @@ namespace DevelopmentEssentials.Editor {
     [InitializeOnLoad]
     public static class ReferencedScriptValidator {
 
+        // reflection per header repaint is expensive: cache [Required] fields per type
+        private static readonly System.Collections.Generic.Dictionary<System.Type, FieldInfo[]> RequiredFields = new();
+
         static ReferencedScriptValidator() {
             ComponentHeader.AfterHeaderGUI -= AfterInspectorRootEditorHeaderGUI;
             ComponentHeader.AfterHeaderGUI += AfterInspectorRootEditorHeaderGUI;
@@ -26,10 +29,16 @@ namespace DevelopmentEssentials.Editor {
             headerRect.height -= downsize * 2;
             headerRect.width  =  headerRect.height;
 
-            if (component.GetType()
-                .GetFields(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
-                .Where(f => f.IsDefined(typeof(RequiredAttribute), true))
-                .Any(f => f.GetValue(component).Out(out object o) is Object u ? !u : o == null)) {
+            if (!component)
+                return 0;
+
+            if (!RequiredFields.TryGetValue(component.GetType(), out FieldInfo[] fields))
+                RequiredFields[component.GetType()] = fields = component.GetType()
+                    .GetFields(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
+                    .Where(f => f.IsDefined(typeof(RequiredAttribute), true))
+                    .ToArray();
+
+            if (fields.Length > 0 && fields.Any(f => f.GetValue(component).Out(out object o) is Object u ? !u : o == null)) {
                 SdfIcons.DrawIcon(headerRect, SdfIconType.XOctagonFill, Color.softRed);
             }
 
