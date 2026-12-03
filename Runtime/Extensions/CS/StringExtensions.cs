@@ -1,7 +1,10 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
+using DevelopmentEssentials.Extensions.Unity;
 using JetBrains.Annotations;
 using UnityEngine;
 #if UNITY_EDITOR && !SIMULATE_BUILD
@@ -167,6 +170,12 @@ namespace DevelopmentEssentials.Extensions.CS {
 
         [Pure]
         public static string RelativePath(this string fullPath) => fullPath.ReplaceSlashes().Replace(Application.dataPath, "Assets");
+
+        public const string FilePathRegexPattern = @"(\.[\/\\])?(\w:|Assets|Packages)((?:[\\|\/][\w\s\d]+)+)(\.[\w\d]+)(?: at line |:)?(\d+)?";
+
+        [Pure]
+        public static MatchCollection ExtractFilesPaths(this string str) =>
+            System.Text.RegularExpressions.Regex.Matches(str, FilePathRegexPattern);
 
         #region Starts/Ends|With
 

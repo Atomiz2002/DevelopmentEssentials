@@ -28,7 +28,7 @@ namespace DevelopmentEssentials.Extensions.Unity {
             c.gameObject.LinkAsset<T>(extension);
 
         public static T GetComponentInParent<T>(this Component c, out T parent) where T : Component =>
-            c.gameObject.GetComponentInParent(out parent);
+            c.gameObject.GetComponentInParents(out parent);
 
         public static T[] GetComponentsInChildren<T>(this Component c, out T[] parent) where T : Component =>
             c.gameObject.GetComponentsInChildren(out parent);

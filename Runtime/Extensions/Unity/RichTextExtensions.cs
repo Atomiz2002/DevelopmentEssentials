@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using System.Text.RegularExpressions;
 using DevelopmentEssentials.Extensions.CS;
 using JetBrains.Annotations;
@@ -74,17 +74,17 @@ namespace DevelopmentEssentials.Extensions.Unity {
             if (source.IsNullOrWhiteSpace())
                 return source;
 
-            foreach (Match m in Regex.Matches(source, @" in (file:line:column )?(?:\.(?:\\|\/))?((?:\w|\\|\/).*?):(\d+)(:\d+)?")) {
-                try {
-                    string fullMatch = m.Value;
-                    string path      = m.Groups[2].Value.Trim();
-                    string name      = Path.GetFileName(path); // can throw for invalid chars
-                    string line      = m.Groups[3].Value;
-                    string link      = name.Link(path, line);
-                    string replaced  = fullMatch.Replace(name, link);
-                    source = source.Replace(fullMatch, replaced);
-                }
-                catch {}
+            foreach (Match m in source.ExtractFilesPaths()) {
+                string fullMatch = m.Value;
+                string prefix    = m.Groups[1].Value;
+                string rootDir   = m.Groups[2].Value;
+                string remainder = m.Groups[3].Value;
+                string extension = m.Groups[4].Value;
+                string line      = m.Groups[5].Value;
+                string path      = prefix + rootDir + remainder + extension;
+                string link      = path.Link(path, line);
+                string replaced  = fullMatch.Replace(path, link);
+                source = source.Replace(fullMatch, replaced);
             }
 
             return source;

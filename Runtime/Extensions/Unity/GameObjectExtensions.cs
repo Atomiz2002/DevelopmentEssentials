@@ -31,9 +31,9 @@ namespace DevelopmentEssentials.Extensions.Unity {
         }
 
 #if DEVELOPMENT_ESSENTIALS_RUNTIME_COMPONENT_NAMES
-        public static bool GetComponentInParent<T>(this GameObject go, ref T component, string name = null, bool @override = false) where T : Component {
+        public static bool GetComponentInParents<T>(this GameObject go, ref T component, string name = null, bool @override = false) where T : Component {
 #else
-        public static bool GetComponentInParent<T>(this GameObject go, ref T component, bool @override = false) where T : Component {
+        public static bool GetComponentInParents<T>(this GameObject go, ref T component, bool @override = false) where T : Component {
 #endif
             if (component && !@override) return true;
 
@@ -53,9 +53,9 @@ namespace DevelopmentEssentials.Extensions.Unity {
         }
 
 #if DEVELOPMENT_ESSENTIALS_RUNTIME_COMPONENT_NAMES
-        public static T GetComponentInParent<T>(this GameObject go, string name = null) where T : Component {
+        public static T GetComponentInParents<T>(this GameObject go, string name = null) where T : Component {
 #else
-        public static T GetComponentInParent<T>(this GameObject go) where T : Component {
+        public static T GetComponentInParents<T>(this GameObject go) where T : Component {
 #endif
             Transform parent    = go.transform;
             T         component = null;
@@ -145,7 +145,7 @@ namespace DevelopmentEssentials.Extensions.Unity {
         }
 #endif
 
-        public static T GetComponentInParent<T>(this GameObject go, out T parent) where T : Component => parent = go.GetComponentInParent<T>();
+        public static T GetComponentInParents<T>(this GameObject go, out T parent) where T : Component => parent = go.GetComponentInParent<T>();
 
         public static T[] GetComponentsInChildren<T>(this GameObject go, out T[] parent) where T : Component => parent = go.GetComponentsInChildren<T>();
 

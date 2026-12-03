@@ -1,4 +1,4 @@
-﻿// #define EXTENDED_LOGGER_REQUIRES_ATTRIBUTE
+// #define EXTENDED_LOGGER_REQUIRES_ATTRIBUTE
 // #define CUSTOM_LOGGER_PRINT_CALLER_ON_EMPTY_LOG
 // #define CUSTOM_LOGGER_PRINT_CALLER
 // #define UNFORMATTED_LOGS
@@ -38,27 +38,27 @@ public static class ExtendedLogger {
 #endif
     [StringFormatMethod("formattable")]
     [HideInCallstack]
-    public static T Log<T>(this T t, object formattable = null, LogType logType = LogType.Log) => t.LogInternal(logType, true, formattable);
+    public static T Log<T>(this T t, object formattable = null, Object context = null, LogType logType = LogType.Log) => t.LogInternal(logType, true, formattable, context);
 
     /// <inheritdoc cref="Log{T}(T,object,UnityEngine.LogType)"/>
     [StringFormatMethod("formattable")]
     [HideInCallstack]
-    public static T LogError<T>(this T t, object formattable = null) => t.LogInternal(LogType.Error, true, formattable);
+    public static T LogError<T>(this T t, object formattable = null, Object context = null) => t.LogInternal(LogType.Error, true, formattable, context);
 
     /// <inheritdoc cref="Log{T}(T,object,UnityEngine.LogType)"/>
     [StringFormatMethod("formattable")]
     [HideInCallstack]
-    public static T LogErr<T>(this T t, object formattable = null) => t.LogInternal(LogType.Error, true, formattable);
+    public static T LogErr<T>(this T t, object formattable = null, Object context = null) => t.LogInternal(LogType.Error, true, formattable, context);
 
     /// <inheritdoc cref="Log{T}(T,object,UnityEngine.LogType)"/>
     [StringFormatMethod("formattable")]
     [HideInCallstack]
-    public static T LogException<T>(this T t, object formattable = null) => t.LogInternal(LogType.Exception, true, formattable);
+    public static T LogException<T>(this T t, object formattable = null, Object context = null) => t.LogInternal(LogType.Exception, true, formattable, context);
 
     /// <inheritdoc cref="Log{T}(T,object,UnityEngine.LogType)"/>
     [StringFormatMethod("formattable")]
     [HideInCallstack]
-    public static T LogEx<T>(this T t, object formattable = null) => t.LogInternal(LogType.Exception, true, formattable);
+    public static T LogEx<T>(this T t, object formattable = null, Object context = null) => t.LogInternal(LogType.Exception, true, formattable, context);
 
     #endregion
 
@@ -68,9 +68,9 @@ public static class ExtendedLogger {
     /// <br/>Prints ignoring the enabled state of the logger.
     [StringFormatMethod("formattable")]
     [HideInCallstack]
-    public static T LOG<T>(this T t, object formattable = null) {
+    public static T LOG<T>(this T t, object formattable = null, Object context = null) {
         FilteredConsoleLogger.ToggleLogs(true, out bool wasEnabled);
-        t.LogInternal(LogType.Log, true, formattable); // Do we need exception variant?
+        t.LogInternal(LogType.Log, true, formattable, context); // Do we need exception variant?
         FilteredConsoleLogger.ToggleLogs(wasEnabled);
         return t;
     }
@@ -81,12 +81,12 @@ public static class ExtendedLogger {
     // /// <br/>Prints ignoring the enabled state of the logger.
     // [StringFormatMethod("formattable")]
     // [HideInCallstack]
-    // public static T LOG_ONCE<T>(this T t, object formattable = null) {
+    // public static T LOG_ONCE<T>(this T t, object formattable = null, Object context = null) {
     //     if (!logOnce.Add(GetStackFrames()[^1].EnsureString().LOG()))
     //         return t;
     //
     //     FilteredConsoleLogger.ToggleLogs(true, out bool wasEnabled, false);
-    //     t.LogInternal(LogType.Log, true, formattable); // Do we need exception variant?
+    //     t.LogInternal(LogType.Log, true, formattable, context); // Do we need exception variant?
     //     FilteredConsoleLogger.ToggleLogs(wasEnabled, false);
     //     return t;
     // }
@@ -97,18 +97,18 @@ public static class ExtendedLogger {
 
     /// <inheritdoc cref="Log{T}(T,object,UnityEngine.LogType)"/>
     [HideInCallstack]
-    public static T1 LogAs<T1, T2>(this T1 t, Func<T1, T2> func, object formattable = null, LogType logType = LogType.Log) {
+    public static T1 LogAs<T1, T2>(this T1 t, Func<T1, T2> func, object formattable = null, Object context = null, LogType logType = LogType.Log) {
         if (t == null)
-            return t.LogInternal(logType, true, formattable);
+            return t.LogInternal(logType, true, formattable, context);
 
-        func(t).LogInternal(logType, true, formattable);
+        func(t).LogInternal(logType, true, formattable, context);
         return t;
     }
 
     /// <inheritdoc cref="Log{T}(T,object,UnityEngine.LogType)"/>
     [HideInCallstack]
-    public static bool LogIf(this bool t, object formattable = null, string ifCalledThrough = "", LogType logType = LogType.Log) =>
-        t.LogIf(formattable, _ => t, ifCalledThrough, logType);
+    public static bool LogIf(this bool t, object formattable = null, Object context = null, string ifCalledThrough = "", LogType logType = LogType.Log) =>
+        t.LogIf(formattable, _ => t, context, ifCalledThrough, logType);
 
     // /// <inheritdoc cref="Log{T}(T,object,UnityEngine.LogType,string)"/>
     // [HideInCallstack]
@@ -117,69 +117,69 @@ public static class ExtendedLogger {
 
     /// <inheritdoc cref="Log{T}(T,object,UnityEngine.LogType)"/>
     [HideInCallstack]
-    public static T LogIf<T>(this T t, object formattable, bool condition, string ifCalledThrough = "", LogType logType = LogType.Log) =>
-        t.LogIf(formattable, _ => condition, ifCalledThrough, logType);
+    public static T LogIf<T>(this T t, object formattable, bool condition, Object context = null, string ifCalledThrough = "", LogType logType = LogType.Log) =>
+        t.LogIf(formattable, _ => condition, context, ifCalledThrough, logType);
 
     /// <inheritdoc cref="Log{T}(T,object,UnityEngine.LogType,string)"/>
     [HideInCallstack]
-    public static T LogIf<T>(this T t, bool condition, object formattable = null, string ifCalledThrough = "", LogType logType = LogType.Log) =>
-        t.LogIf(formattable, _ => condition, ifCalledThrough, logType);
+    public static T LogIf<T>(this T t, bool condition, Object context = null, object formattable = null, string ifCalledThrough = "", LogType logType = LogType.Log) =>
+        t.LogIf(formattable, _ => condition, context, ifCalledThrough, logType);
 
     /// <inheritdoc cref="Log{T}(T,object,UnityEngine.LogType)"/>
     [HideInCallstack]
-    public static T LogIf<T>(this T t, Func<T, bool> condition, object formattable = null, string ifCalledThrough = "", LogType logType = LogType.Log) =>
-        t.LogIf(formattable, condition, ifCalledThrough, logType);
+    public static T LogIf<T>(this T t, Func<T, bool> condition, object formattable = null, Object context = null, string ifCalledThrough = "", LogType logType = LogType.Log) =>
+        t.LogIf(formattable, condition, context, ifCalledThrough, logType);
 
     /// <inheritdoc cref="Log{T}(T,object,UnityEngine.LogType)"/>
     [HideInCallstack]
-    public static T LogIf<T>(this T t, object formattable, Func<T, bool> condition, string ifCalledThrough = "", LogType logType = LogType.Log) {
+    public static T LogIf<T>(this T t, object formattable, Func<T, bool> condition, Object context = null, string ifCalledThrough = "", LogType logType = LogType.Log) {
         condition ??= _ => t is not bool b || b;
         StackFrame[] frames = GetStackFrames();
 
         if (condition(t) && (ifCalledThrough.IsNullOrEmpty() || frames.Any(f => (f.GetMethod().Name + f.GetMethod().DeclaringType?.Name).Contains(ifCalledThrough))))
-            t.LogInternal(logType, true, formattable);
+            t.LogInternal(logType, true, formattable, context);
 
         return t;
     }
 
     /// <inheritdoc cref="Log{T}(T,object,UnityEngine.LogType)"/>
     [HideInCallstack]
-    public static T1 LogIfAs<T1, T2>(this T1 t, Func<T1, bool> condition, Func<T1, T2> func, LogType logType = LogType.Log) {
+    public static T1 LogIfAs<T1, T2>(this T1 t, Func<T1, bool> condition, Func<T1, T2> func, Object context = null, LogType logType = LogType.Log) {
         if (t == null)
-            return t.Log(null, logType);
+            return t.Log(null, context, logType);
 
         if (condition(t))
-            func(t).LogInternal(logType, true, null);
+            func(t).LogInternal(logType, true, null, context);
 
         return t;
     }
 
     /// <inheritdoc cref="Log{T}(T,object,UnityEngine.LogType)"/>
     [HideInCallstack]
-    public static T1 LogIfAs<T1, T2>(this T1 t, object formattable, Func<T1, bool> condition, Func<T1, T2> func, LogType logType = LogType.Log) {
+    public static T1 LogIfAs<T1, T2>(this T1 t, object formattable, Func<T1, bool> condition, Func<T1, T2> func, Object context = null, LogType logType = LogType.Log) {
         if (t == null)
-            return t.Log(formattable, logType);
+            return t.Log(formattable, context, logType);
 
         if (condition(t))
-            func(t).LogInternal(logType, true, formattable);
+            func(t).LogInternal(logType, true, formattable, context);
 
         return t;
     }
 
     /// <inheritdoc cref="Log{T}(T,object,UnityEngine.LogType)"/>
     [HideInCallstack]
-    public static IEnumerable<T> LogAll<T>(this IEnumerable<T> t, object formattable = null, LogType logType = LogType.Log) =>
-        t.LogAll<T, string>(null, formattable, logType);
+    public static IEnumerable<T> LogAll<T>(this IEnumerable<T> t, object formattable = null, Object context = null, LogType logType = LogType.Log) =>
+        t.LogAll<T, string>(null, formattable, context, logType);
 
     /// <inheritdoc cref="Log{T}(T,object,UnityEngine.LogType)"/>
     [HideInCallstack]
-    public static IEnumerable<T1> LogAll<T1, T2>(this IEnumerable<T1> t, Func<T1, T2> func = null, object formattable = null,
+    public static IEnumerable<T1> LogAll<T1, T2>(this IEnumerable<T1> t, Func<T1, T2> func = null, object formattable = null, Object context = null,
         LogType logType = LogType.Log) {
 
         func ??= element => (T2) (object) element.ToString();
         t    =   t.ToArray();
 
-        t.Select(func).LogInternal(logType, true, formattable);
+        t.Select(func).LogInternal(logType, true, formattable, context);
 
         return t;
     }
@@ -190,9 +190,9 @@ public static class ExtendedLogger {
         /// <br/>Use <see cref="EnableLogsAttribute"/> on the containing class to set a color.
 #endif
     [HideInCallstack]
-    public static T LogLater<T>(this T t, object formattable = null, Func<T, bool> condition = null, LogType logType = LogType.Log) =>
+    public static T LogLater<T>(this T t, object formattable = null, Object context = null, Func<T, bool> condition = null, LogType logType = LogType.Log) =>
         condition?.Invoke(t) ?? true
-            ? t.LogInternal(logType, false, formattable)
+            ? t.LogInternal(logType, false, formattable, context)
             : t;
 
     /// Log the queue separated by the <paramref name="separator"/> and return the value for further use.
@@ -201,15 +201,15 @@ public static class ExtendedLogger {
         /// <br/>Use <see cref="EnableLogsAttribute"/> on the containing class to set a color.
 #endif
     [HideInCallstack]
-    public static T LogNow<T>(this T t, string separator = "    |    ", LogType logType = LogType.Log) =>
-        t.LogInternal(logType, false, null, separator);
+    public static T LogNow<T>(this T t, string separator = "    |    ", Object context = null, LogType logType = LogType.Log) =>
+        t.LogInternal(logType, false, null, context, separator);
 
     #endregion
 
     #region Internal
 
     [HideInCallstack]
-    private static T LogInternal<T>(this T t, LogType logType, bool instant, object formattable, [CanBeNull] string separator = null) {
+    private static T LogInternal<T>(this T t, LogType logType, bool instant, object formattable, object context = null, [CanBeNull] string separator = null) {
         StackFrame[] stackFrames = GetStackFrames();
 
         if (!t.EnabledLogs(stackFrames[0], out Color logColor))
@@ -253,10 +253,10 @@ public static class ExtendedLogger {
             object[] collection            = enumerable.Cast<object>().ToArray();
             string   coloredTypeWithLength = (t.GetType().Name().Replace("[]") + $"[{collection.Length}]").Colored(Color.Orange);
 
-            ConsoleLog(logType, string.Format(message, coloredTypeWithLength), logColor, t, formattable, stackFrames);
+            ConsoleLog(logType, string.Format(message, coloredTypeWithLength), logColor, formattable, context ?? t, stackFrames);
 
             foreach (object o in collection)
-                ConsoleLog(logType, $"   - {o.SafeString()}", logColor, o, formattable, stackFrames);
+                ConsoleLog(logType, $"   - {o.SafeString()}", logColor, formattable, context ?? o, stackFrames);
 
             return t;
         }
@@ -264,13 +264,13 @@ public static class ExtendedLogger {
         message = string.Format(message, t.SafeString());
 
         if (instant) {
-            ConsoleLog(logType, message, logColor, t, formattable, stackFrames);
+            ConsoleLog(logType, message, logColor, formattable, context ?? t, stackFrames);
             return t;
         }
 
         GetCaller(stackFrames[0], out string caller);
         QueueLog(caller, message);
-        TryLog(logType, caller, separator, logColor, t, formattable, stackFrames);
+        TryLog(logType, caller, separator, logColor, formattable, context ?? t, stackFrames);
 
         return t;
     }
@@ -312,16 +312,16 @@ public static class ExtendedLogger {
         logQueue[caller].Add(log);
     }
 
-    private static void TryLog(LogType logType, string path, [CanBeNull] string separator, Color color, object context, object formattable, StackFrame[] stackFrames) {
+    private static void TryLog(LogType logType, string path, [CanBeNull] string separator, Color color, object formattable, object context, StackFrame[] stackFrames) {
         if (separator == null) // not called from LogNow
             return;
 
-        ConsoleLog(logType, string.Join(separator.Colored(Color.Red), logQueue[path]), color, context, formattable, stackFrames);
+        ConsoleLog(logType, string.Join(separator.Colored(Color.Red), logQueue[path]), color, formattable, context, stackFrames);
         logQueue.Remove(path);
     }
 
     [HideInCallstack]
-    private static void ConsoleLog(LogType logType, string message, Color color, object context, object formattable, StackFrame[] stackFrames) {
+    private static void ConsoleLog(LogType logType, string message, Color color, object formattable, object context, StackFrame[] stackFrames) {
 #if UNFORMATTED_LOGS
         message = message.Unformatted();
 #endif
@@ -405,8 +405,8 @@ public static class ExtendedLogger {
     #endregion
 
 #else
-    public static void LogEx<T>(this T t, object formattable = null)        => Debug.LogException(new(Formatted(t, formattable)));
-    public static void LogException<T>(this T t, object formattable = null) => Debug.LogException(new(Formatted(t, formattable)));
+    public static void LogEx<T>(this T t, object formattable = null, Object context = null)        => Debug.LogException(new(Formatted(t, formattable)), context);
+    public static void LogException<T>(this T t, object formattable = null, Object context = null) => Debug.LogException(new(Formatted(t, formattable)), context);
 
     private static string Formatted<T>(T t, object formattable) {
         string message = formattable.SafeString().Trim();

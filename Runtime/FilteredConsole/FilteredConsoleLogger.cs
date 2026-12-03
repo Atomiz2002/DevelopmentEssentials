@@ -152,7 +152,7 @@ namespace DevelopmentEssentials.FilteredConsole {
 
             [HideInCallstack]
             public void LogFormat(LogType logType, Object context, string format, params object[] args) {
-                string message = string.Format(format, args).LinkPaths();
+                string message = string.Format(format, args);//.LinkPaths();
 
 #if !UNITY_EDITOR && !DEVELOPMENT_BUILD
             // Sentry.SentrySdk.AddBreadcrumb(message.Unformatted(), level: logType switch {

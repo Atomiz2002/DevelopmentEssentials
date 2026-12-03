@@ -41,8 +41,8 @@ namespace DevelopmentEssentials {
         }
 
 #if DEVELOPMENT_ESSENTIALS_RUNTIME_COMPONENT_NAMES
-        protected bool TryGetComponentAbove<T>(ref T component, string name = null, bool @override = false) where T : Component => gameObject.GetComponentInParent(ref component, name, @override);
-        protected bool TryGetComponentBelow<T>(ref T component, string name = null, bool @override = false) where T : Component => gameObject.TryGetComponentInChildren(ref component, name, @override);
+        protected bool TryGetComponentInParents<T>(ref T component, string name = null, bool @override = false) where T : Component => gameObject.GetComponentInParents(ref component, name, @override);
+        protected bool TryGetComponentInChildren<T>(ref T component, string name = null, bool @override = false) where T : Component => gameObject.TryGetComponentInChildren(ref component, name, @override);
         protected bool TryGetComponent<T>(ref T component, string name = null, bool @override = false) where T : Component      => gameObject.TryGetComponent(ref component, name, @override);
         protected bool TryAddComponent<T>(out T component, string name = null) where T : Component                              => gameObject.TryAddComponent(out component, name);
 #else
@@ -53,7 +53,7 @@ namespace DevelopmentEssentials {
 #endif
         protected T            LinkSprite<T>() where T : Object                                           => gameObject.LinkSprite<T>();
         protected T            LinkAsset<T>(string extension = ".asset") where T : Object                 => gameObject.LinkAsset<T>(extension);
-        protected T            GetComponentInParent<T>(out T parent) where T : Component                  => gameObject.GetComponentInParent(out parent);
+        protected T            GetComponentInParent<T>(out T parent) where T : Component                  => gameObject.GetComponentInParents(out parent);
         protected T[]          GetComponentsInChildren<T>(out T[] parent) where T : Component             => gameObject.GetComponentsInChildren(out parent);
         protected void         GetOrInstantiateSibling<T>(string name, out T sibling) where T : Component => gameObject.GetOrInstantiateSibling(name, out sibling);
         protected T            GetOrInstantiateSibling<T>(Transform child) where T : Component            => gameObject.GetOrInstantiateSibling<T>(child);
